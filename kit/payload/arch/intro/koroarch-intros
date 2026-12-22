@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# koroarch-intros: manages the start-up intros.
+set -euo pipefail
+D=/usr/share/koroarch/intros; S=/var/lib/koroarch/intro-bag; H=/etc/initcpio/install/koroarch-intro; OUT=/var/lib/koroarch/removed-intros
+usage() { cat <<U
+koroarch-intros list             the intros, and how the last one played
+koroarch-intros add FILE [NAME]  add a video made with Koroarch, or any H.264 MP4
+koroarch-intros remove NAME      stop using one (it is moved to $OUT)
+koroarch-intros next NAME        play this one at the next start
+koroarch-intros volume 0-100     volume of the intros only
+koroarch-intros sound on|off
+koroarch-intros on|off           use the intros, or the plain start-up picture
+koroarch-intros rebuild          apply changes made by hand
+U
+}
+root() { [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }; }
+names() { find "$D" -maxdepth 1 -name '*.mp4' -printf '%f\n' 2>/dev/null | sed 's/\.mp4$//' | sort; }
+known() { names | grep -qxF -- "$1" || { echo "No intro is called '$1'. See: koroarch-intros list"; exit 1; }; }
+hooks_file() { # the file whose HOOKS line counts
+  local f r=/etc/mkinitcpio.conf
+  for f in /etc/mkinitcpio.conf.d/*.conf; do if [ -f "$f" ] && grep -q '^HOOKS=' "$f"; then r=$f; fi; done; echo "$r"
+}
+rebuild() {
+  echo "Rebuilding the start-up files (about a minute)..."
+  mkinitcpio -P || { echo "ERROR: mkinitcpio failed." >&2; return 1; }
+  if command -v sign-kernels >/dev/null; then sign-kernels; fi
+}
+usb() { local c; for c in /proc/asound/card*/usbid; do if [ -e "$c" ] && compgen -G "${c%/usbid}/pcm*p" >/dev/null; then echo 1; return; fi; done; echo 0; }
+set_opt() { if grep -q "^$1=" "$D/settings"; then sed -i "s/^$1=.*/$1=$2/" "$D/settings"; else echo "$1=$2" >> "$D/settings"; fi; }
+remember() { [ -d /sys/firmware/efi/efivars ] || return 0; koroarch-player set-next "$1" "${2:-$(usb)}" || echo "The next intro could not be remembered, so it will be chosen at random." >&2; }
+
+case ${1:-} in
+  list)
+    last=$(cat /run/koroarch-intro/name 2>/dev/null || true); next=$(koroarch-player get-next 2>/dev/null || true)
+    for n in $(names); do printf '  %-20s %5s MB%s%s\n' "$n" "$(( ($(stat -c %s "$D/$n.mp4") + 524288) / 1048576 ))" "$([ "$n.mp4" = "$last" ] && echo '  played at this start' || true)" "$([ "$n" = "${next%% *}" ] && echo '  next' || true)"; done
+    if [ -s /run/koroarch-intro/result ]; then echo "Last start: $(cat /run/koroarch-intro/result)"; fi ;;
+  shuffle)
+    # Like a shuffled deck: every intro plays once before any repeats, and never twice in a row.
+    root; mapfile -t all < <(names); [ ${#all[@]} -gt 0 ] || exit 0
+    install -d "$(dirname $S)"; touch $S; now=$(cat /run/koroarch-intro/name 2>/dev/null || true); now=${now%.mp4}
+    left=(); while read -r n; do if [ -f "$D/$n.mp4" ] && [ "$n" != "$now" ]; then left+=("$n"); fi; done < $S
+    if [ ${#left[@]} -eq 0 ]; then
+      mapfile -t left < <(printf '%s\n' "${all[@]}" | shuf)
+      if [ ${#left[@]} -gt 1 ] && [ "${left[0]}" = "$now" ]; then left=("${left[@]:1}" "$now"); fi
+    fi
+    printf '%s\n' "${left[@]}" > $S
+    # Remembered right away, in case the PC is turned off soon. The note about a USB speaker follows when all devices are known.
+    old=$(koroarch-player get-next 2>/dev/null || true); remember "${left[0]}" "$([ "${old##*usb=}" = 1 ] && echo 1 || echo 0)"
+    udevadm settle --timeout=10 || true; remember "${left[0]}" ;;
+  next) root; known "${2:?name}"; touch $S; { echo "$2"; grep -vxF -- "$2" $S || true; } > $S.new; mv $S.new $S; remember "$2"; echo "Next start: $2" ;;
+  add) root; f=${2:?file}; n=${3:-$(basename "${f%.*}")}; n=$(printf %s "$n" | tr -cs 'A-Za-z0-9_-' - | sed 's/^-*//; s/-*$//'); [ -n "$n" ] || { echo "Give it a name."; exit 1; }
+    koroarch-player bench "$f" >/dev/null || { echo "The player cannot read this video. Make it with Koroarch in Windows."; exit 1; }
+    install -m644 "$f" "$D/$n.mp4"; echo "Added $n."; rebuild ;;
+  remove) root; known "${2:?name}"; install -d $OUT; mv "$D/$2.mp4" "$OUT/"; echo "Moved to $OUT."; rebuild; "$0" shuffle ;;
+  volume) root; [[ ${2:-} =~ ^[0-9]+$ ]] && [ "$2" -le 100 ] || { usage; exit 1; }; set_opt volume "$2"; rebuild ;;
+  sound) root; case ${2:-} in on) set_opt sound 1;; off) set_opt sound 0;; *) usage; exit 1;; esac; rebuild ;;
+  on) root; f=$(hooks_file); [ -f $H ] || { echo "Install the intros first."; exit 1; }
+    grep -qE '^HOOKS=.*\bsystemd\b' "$f" || { echo "The start-up files here do not use systemd, which the intros need."; exit 1; }
+    # The copy sits outside mkinitcpio.conf.d, so it is never read as settings.
+    cp "$f" /var/lib/koroarch/mkinitcpio-before-intros
+    if ! grep -q '^HOOKS=.*koroarch-intro' "$f"; then sed -i '/^HOOKS=/s/\bsystemd\b/systemd koroarch-intro/' "$f"; fi
+    rebuild || { cp /var/lib/koroarch/mkinitcpio-before-intros "$f"; echo "Going back to the earlier start-up files."; rebuild || true; exit 1; }
+    # The files that the boot menu loads must really contain the player.
+    for i in /boot/initramfs-linux.img /boot/initramfs-linux-zen3.img; do
+      if [ -f "$i" ] && ! lsinitcpio -l "$i" | grep -q 'usr/bin/koroarch-player$'; then echo "WARNING: $i does not contain the intros. Its preset in /etc/mkinitcpio.d may use other settings."; fi
+    done
+    systemctl enable koroarch-intro-wait.service koroarch-intro-next.service ;;
+  off) root; f=$(hooks_file); sed -i '/^HOOKS=/s/ koroarch-intro//' "$f"; systemctl disable koroarch-intro-wait.service koroarch-intro-next.service; rebuild; echo "The plain start-up picture is back. 'sudo koroarch-intros on' brings the intros back." ;;
+  rebuild) root; rebuild ;;
+  *) usage ;;
+esac

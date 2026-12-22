@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Edits Arch's linux PKGBUILD in place. Source checksums and signatures stay enforced.
+set -euo pipefail
+f=$1
+sed -i 's/^pkgbase=linux$/pkgbase=linux-zen3/' "$f"
+sed -i -e '/^[[:space:]]*"\$pkgbase-docs"$/d' -e 's/^\([[:space:]]*\)_\?make htmldocs.*&$/\1true \&/' -e 's/ htmldocs / /' -e 's/ htmldocs$//' "$f"
+sed -i -e '/^[[:space:]]*# htmldocs$/,/^)/{/^)/!d}' "$f"
+opts='scripts/config --file .config -e X86_NATIVE_CPU -e PREEMPT -d PREEMPT_VOLUNTARY -d PREEMPT_LAZY -e HZ_1000 -d HZ_300 -d HZ_250 --set-val HZ 1000'
+awk -v o="  $opts" '{print} /^[[:space:]]*cp \.\.\/config(\..*)? \.config$/ && !d {print o; d=1}' "$f" > "$f.new" && mv "$f.new" "$f"
+grep -q '^pkgbase=linux-zen3$' "$f" || { echo "PKGBUILD layout changed: pkgbase"; exit 1; }
+grep -q 'X86_NATIVE_CPU' "$f" || { echo "PKGBUILD layout changed: config step"; exit 1; }
+if grep -q 'htmldocs' "$f"; then echo "PKGBUILD layout changed: docs"; exit 1; fi
+bash -n "$f"

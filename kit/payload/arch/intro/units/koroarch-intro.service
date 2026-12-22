@@ -1,0 +1,19 @@
+[Unit]
+Description=Start-up intro
+DefaultDependencies=no
+# The "safe" entry in the boot menu has no "splash", so it never plays an intro.
+ConditionKernelCommandLine=splash
+ConditionKernelCommandLine=!koroarch.intro=0
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=plymouth-start.service
+Conflicts=emergency.target shutdown.target
+# Keeps playing while the start-up files hand over to the real disk.
+IgnoreOnIsolate=yes
+SurviveFinalKillSignal=yes
+
+[Service]
+Type=notify
+# The leading @ in the program's name is systemd's sign for "do not stop this during the hand-over".
+ExecStart=@/usr/bin/koroarch-player @koroarch-player play
+TimeoutStartSec=15
+Nice=-10

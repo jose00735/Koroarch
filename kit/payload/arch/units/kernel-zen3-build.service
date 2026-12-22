@@ -1,0 +1,13 @@
+[Unit]
+Description=Build the kernel tuned for this processor
+Wants=network-online.target
+After=network-online.target koroarch-firstboot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kernel-zen3-build
+CPUWeight=idle
+IOWeight=20
+Nice=15
+TimeoutStartSec=infinity
+

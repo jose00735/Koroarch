@@ -1,0 +1,15 @@
+[Unit]
+Description=Let the start-up intro finish before the login screen
+DefaultDependencies=no
+After=systemd-user-sessions.service
+Before=display-manager.service plasmalogin.service sddm.service plymouth-quit.service plymouth-quit-wait.service
+ConditionPathExists=/run/koroarch-intro/playing
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'p=$$(cat /run/koroarch-intro/playing) && exec timeout 40 tail -s 0.05 --pid="$$p" -f /dev/null'
+SuccessExitStatus=1 124
+TimeoutStartSec=45
+
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Secure Boot flow</title>
+<meta name="claude:search" content="A flow chart and command record of Secure Boot in a Windows and Arch Linux dual boot. Two transit-style line maps show the order of BIOS, shim, GRUB and the systems, and the one-time approval of a key. Below are the PowerShell and shell commands step by step, the GRUB and pacman config files with copy buttons, boot problems with their causes and fixes, and safe commands to check it. Also a boot chain diagram or install log.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1a17);--ink:light-dark(#0c2b25,#e4efe9);--soft:light-dark(#48645d,#a3bab2);--rule:light-dark(#cfdcd7,#29423b);--deep:#00463c;--lime:#e6f5c8;--you:light-dark(#d23d24,#ff8d7c);--auto:light-dark(#00705f,#8fd6bd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(28px,4vw,40px)}
+section{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.in{max-width:1080px;margin:auto}
+.lead{max-width:60ch;margin:14px 0 0}
+.pair{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:clamp(24px,5vw,72px);margin-top:28px;align-items:start}
+figure{margin:0}svg{display:block;width:100%;height:auto}
+svg text{font-family:Inter,system-ui,sans-serif;fill:currentColor}
+.n{font-size:17px;font-weight:600}.d{font-size:14px;opacity:.82}.k{font-size:14px;font-weight:600}
+.line{fill:none;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.run{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:2 22;animation:go 1.4s linear infinite}
+@keyframes go{to{stroke-dashoffset:-24}}
+dl{margin:0}dl div{padding:13px 0;border-top:1px solid var(--r,var(--rule))}
+dt{font-weight:600}dd{margin:2px 0 0}
+code{font:14px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+@media(max-width:760px){.pair{grid-template-columns:minmax(0,1fr)}figure{max-width:440px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.start{background:var(--deep);color:#fff;--r:#ffffff38}
+.start .ms{stroke:var(--lime)}.start .me{stroke:#ff6f59}
+.start .st{fill:var(--deep);stroke:#fff;stroke-width:4}
+.start .kms{fill:var(--lime)}.start .kme{fill:#ff9c8c}
+.start .run{stroke:var(--deep)}
+</style>
+<section class="start"><div class="in">
+<h1>Every program checks the next one before starting it</h1>
+<p class="lead">This happens each time you turn on the PC. If a signature doesn't match, that program doesn't start.</p>
+<nav class="menu" aria-label="Sections"><a href="#once">One-time approval</a><a href="#windows">Windows commands</a><a href="#arch">Arch commands</a><a href="#configs">Config files</a><a href="#fixes">Boot fixes</a><a href="#check">Check it</a></nav>
+<div class="pair">
+<figure>
+<svg viewBox="0 0 420 640" role="img" aria-label="Flow at every start: power on, BIOS, shim, GRUB, then either Windows, checked with Microsoft's key, or Arch Linux, checked with your key.">
+<path class="line ms" d="M40 40V340"/>
+<path class="line ms" d="M40 340C40 400 254 372 254 440V590"/>
+<path class="line me" d="M40 340V590"/>
+<path class="run" d="M40 40V590"/><path class="run" d="M40 340C40 400 254 372 254 440V590"/>
+<g class="st"><circle cx="40" cy="40" r="11"/><circle cx="40" cy="130" r="11"/><circle cx="40" cy="235" r="11"/><circle cx="40" cy="340" r="11"/><circle cx="40" cy="485" r="11"/><circle cx="40" cy="590" r="11"/><circle cx="254" cy="485" r="11"/><circle cx="254" cy="590" r="11"/></g>
+<text class="n" x="66" y="46">Power on</text>
+<text class="n" x="66" y="129">BIOS</text><text class="d" x="66" y="149">Looks for a trusted first program</text>
+<text class="k kms" x="66" y="188">checks with Microsoft's key</text>
+<text class="n" x="66" y="234">Shim</text><text class="d" x="66" y="254">Passes the trust on to Linux</text>
+<text class="k kms" x="66" y="293">checks with Ubuntu's key</text>
+<text class="n" x="66" y="339">GRUB</text><text class="d" x="66" y="359">The Matrix menu: you choose</text>
+<text class="k kme" x="66" y="428">checks with</text><text class="k kme" x="66" y="446">your key</text>
+<text class="k kms" x="280" y="428">checks with</text><text class="k kms" x="280" y="446">Microsoft's key</text>
+<text class="n" x="66" y="484">Arch kernel</text><text class="d" x="66" y="504">Checked by shim</text>
+<text class="n" x="280" y="484">Windows loader</text><text class="d" x="280" y="504">Made by Microsoft</text>
+<text class="n" x="66" y="589">Arch Linux</text><text class="d" x="66" y="609">Intro, then desktop</text>
+<text class="n" x="280" y="589">Windows 11</text><text class="d" x="280" y="609">Starts as before</text>
+</svg>
+</figure>
+<dl>
+<div><dt>BIOS</dt><dd>The motherboard's own software. It knows Microsoft's keys and starts nothing that isn't signed by a key it trusts.</dd></div>
+<div><dt>Shim, <code>shimx64.efi</code></dt><dd>A small loader signed by Microsoft. It accepts programs signed by the BIOS's keys, by Ubuntu, or by you, and keeps answering "is this trusted?" for GRUB.</dd></div>
+<div><dt>GRUB, <code>grubx64.efi</code></dt><dd>Shows the menu and loads the system you pick. Before starting Arch, it asks shim about the kernel.</dd></div>
+<div><dt>Arch kernel, <code>vmlinuz-linux</code></dt><dd>The core of Arch. Neither Microsoft nor Ubuntu signs it, so your key has to. Without it, the Arch line stops here.</dd></div>
+<div><dt>Windows loader, <code>bootmgfw.efi</code></dt><dd>Already signed by Microsoft. Your key plays no part on this line.</dd></div>
+</dl>
+</div>
+</div></section>
+
+<style>
+.once .au{stroke:var(--auto)}.once .yo{stroke:var(--you)}
+.once .st{fill:var(--bg);stroke:var(--ink);stroke-width:4}
+.once .run{stroke:var(--bg)}
+.once .ky{fill:var(--you)}.once .ka{fill:var(--auto)}
+</style>
+<section class="once" id="once"><div class="in">
+<h2>Your key is approved only once</h2>
+<p class="lead">It needs a person at the keyboard, so malware can't approve a key of its own.</p>
+<div class="pair">
+<figure>
+<svg viewBox="0 0 420 630" role="img" aria-label="One-time approval: Koroarch creates the key and signs the kernel, the first restart refuses it, you choose the certificate and confirm on the blue screen, and from then on the kernel is accepted.">
+<path class="line au" d="M40 60V330"/><path class="line yo" d="M40 330V480"/><path class="line au" d="M40 480V590"/>
+<path class="run" d="M40 60V590"/>
+<g class="st"><circle cx="40" cy="60" r="11"/><circle cx="40" cy="150" r="11"/><circle cx="40" cy="240" r="11"/><circle cx="40" cy="370" r="11"/><circle cx="40" cy="460" r="11"/><circle cx="40" cy="590" r="11"/></g>
+<text class="k ka" x="66" y="20">Automatic, in Windows</text>
+<text class="n" x="66" y="59">Create the key</text><text class="d" x="66" y="79">Koroarch makes one just for this PC</text>
+<text class="n" x="66" y="149">Sign the Arch kernel</text><text class="d" x="66" y="169">The signature shows it wasn't changed</text>
+<text class="n" x="66" y="239">First restart: kernel refused</text><text class="d" x="66" y="259">Shim doesn't know the key yet</text>
+<text class="k ky" x="66" y="322">Done by you, on the blue screen</text>
+<text class="n" x="66" y="369">Choose the certificate</text><text class="d" x="66" y="389">Enroll key from disk</text>
+<text class="n" x="66" y="459">Confirm with Yes</text><text class="d" x="66" y="479">Shim's key list now includes yours</text>
+<text class="k ka" x="66" y="542">Automatic, from now on</text>
+<text class="n" x="66" y="589">Kernel accepted</text><text class="d" x="66" y="609">At this start and every later one</text>
+</svg>
+</figure>
+<dl>
+<div><dt>Certificate, <code>ENROLL_THIS_KEY.cer</code></dt><dd>The public half of your key. It only lets shim recognise your signature, so it's safe to share.</dd></div>
+<div><dt>Private key, <code>MOK.key</code></dt><dd>The half that signs. It lives in Arch at <code>/etc/secureboot/</code> and must never be shared: whoever has it can sign software your PC would start.</dd></div>
+<div><dt>MokManager, <code>mmx64.efi</code></dt><dd>The blue screen. It closes by itself after 10 seconds without a key press, and then you can try again from the menu.</dd></div>
+<div><dt>Key list (MOK)</dt><dd>Kept in the motherboard's memory. A running system can ask for a change, but only someone at this screen can approve it.</dd></div>
+<div><dt>Kernel updates</dt><dd>Koroarch signs every new kernel with the same key, including the one compiled for your Ryzen. The blue screen shouldn't come back.</dd></div>
+</dl>
+</div>
+</div></section>
+<!--steps-->
+<style>
+.how{--cb:light-dark(#eef4f1,#12261f)}
+.how ol,.how ul{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:34px}
+.how li{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);column-gap:clamp(20px,4vw,52px);grid-template-rows:auto 1fr;border-top:1px solid var(--rule);padding-top:20px}
+.how h3{font-size:18px;line-height:1.3;margin:0;overflow-wrap:anywhere}.how h3 code{font-size:15px}
+.how li>p{margin:6px 0 14px;color:var(--soft);grid-column:1}
+.c{background:var(--cb);border-radius:10px;overflow:hidden}
+li .c{grid-column:2;grid-row:1/3}
+.c p{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:2px 4px 2px 16px;font-size:14px;color:var(--soft)}
+.c button{font:600 14px Inter,system-ui,sans-serif;color:var(--auto);background:none;border:0;min-height:44px;padding:0 12px;cursor:pointer;border-radius:8px}
+.c button:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--auto);outline-offset:-3px}
+pre{margin:0;padding:4px 16px 16px;overflow-x:auto;font-size:14px;line-height:1.6}pre code{overflow-wrap:normal}
+.warn{color:var(--you);font-weight:600}
+.menu{display:flex;gap:4px 22px;overflow-x:auto;margin-top:20px}.menu a{flex:none;color:var(--lime);padding:10px 0;font-weight:600}
+@media(max-width:820px){.how li{grid-template-columns:minmax(0,1fr);grid-template-rows:none}li .c{grid-column:1;grid-row:auto}}
+</style>
+<section class="how" id="windows"><div class="in">
+<h2>What ran in Windows</h2>
+<p class="lead">Taken from the Koroarch 0.2.0 scripts, with the error checks removed and your own values shown as <code>&lt;placeholders&gt;</code>. <span class="warn">This is a record, not a recipe: running it again would resize the disk.</span></p>
+<ol><li><h3>Get the signed boot programs</h3><p>Done once, while the app was being built. They come from Ubuntu's own packages and are packed inside <code>Koroarch.exe</code> unchanged.</p><div class="c"><p><span>Terminal, on Ubuntu</span><button type="button">Copy</button></p><pre tabindex="0"><code>apt-get download shim-signed grub-efi-amd64-signed
+dpkg-deb -x shim-signed_1.58+15.8-0ubuntu1_amd64.deb shim
+dpkg-deb -x grub-efi-amd64-signed_1.202.5+2.12-1ubuntu7.3_amd64.deb grub
+
+cp shim/usr/lib/shim/shimx64.efi.signed.latest                 shimx64.efi
+cp shim/usr/lib/shim/mmx64.efi                                 mmx64.efi
+cp grub/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed      grubx64.efi</code></pre></div></li><li><h3>Make room on the disk</h3><p>Hibernation goes off, C: shrinks by 60 GB, and two partitions take the space: 56 GB for Arch and 4 GB for the installer.</p><div class="c"><p><span>PowerShell</span><button type="button">Copy</button></p><pre tabindex="0"><code>powercfg /hibernate off
+Resize-Partition -DriveLetter C -Size &lt;new size&gt;
+
+# Arch, left empty and marked as Linux
+New-Partition -DiskNumber &lt;n&gt; -Offset &lt;end of C:&gt; -Size 56GB `
+  -GptType &#x27;{0fc63daf-8483-4772-8e79-3d69d8477de4}&#x27;
+
+# Installer
+New-Partition -DiskNumber &lt;n&gt; -Offset &lt;after Arch&gt; -Size 4GB `
+  -GptType &#x27;{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}&#x27; |
+  Format-Volume -FileSystem FAT32 -NewFileSystemLabel &#x27;ARCHSTAGE&#x27;</code></pre></div></li><li><h3>Create your key and sign the installer's kernel</h3><p><code>New-OwnerKey</code> and <code>Add-EfiSignature</code> are Koroarch's own functions, in <code>lib.ps1</code>. The key is RSA 2048.</p><div class="c"><p><span>PowerShell</span><button type="button">Copy</button></p><pre tabindex="0"><code>$key = New-OwnerKey &quot;Koroarch key of &lt;computer name&gt;&quot;
+
+Mount-DiskImage -ImagePath archlinux-x86_64.iso
+Copy-Item &quot;I:\arch&quot; &quot;S:\&quot; -Recurse          # I: is the image, S: is ARCHSTAGE
+
+Add-EfiSignature S:\arch\boot\x86_64\vmlinuz-linux `
+                 S:\arch\boot\x86_64\vmlinuz-linux.signed $key
+Remove-Item S:\arch\boot\x86_64\vmlinuz-linux
+Rename-Item S:\arch\boot\x86_64\vmlinuz-linux.signed vmlinuz-linux
+
+[IO.File]::WriteAllBytes(&quot;S:\ENROLL_THIS_KEY.cer&quot;, $key.Der)</code></pre></div></li><li><h3>Install shim and GRUB on the EFI partition</h3><p>No <code>grub-install</code>: a UEFI boot loader is a file in the right folder. Each copy is compared with the original afterwards.</p><div class="c"><p><span>PowerShell</span><button type="button">Copy</button></p><pre tabindex="0"><code>mountvol T: /S                              # opens the EFI partition
+
+New-Item -ItemType Directory T:\EFI\ArchLinux, T:\EFI\ubuntu
+Copy-Item shimx64.efi, grubx64.efi, mmx64.efi T:\EFI\ArchLinux\
+Copy-Item stage-grub.cfg T:\EFI\ubuntu\grub.cfg
+
+Get-FileHash T:\EFI\ArchLinux\*.efi         # must match the originals
+mountvol T: /D</code></pre></div></li><li><h3>Add the entry to the BIOS</h3><p>The Windows entry stays. The new one goes first in the list and points to shim.</p><div class="c"><p><span>PowerShell</span><button type="button">Copy</button></p><pre tabindex="0"><code>bcdedit /export C:\ProgramData\Koroarch\bcd-backup
+bcdedit /copy &#x27;{bootmgr}&#x27; /d &quot;Arch Linux and Windows&quot;      # prints the new {id}
+bcdedit /set &#x27;{id}&#x27; path \EFI\ArchLinux\shimx64.efi
+bcdedit /set &#x27;{fwbootmgr}&#x27; displayorder &#x27;{id}&#x27; /addfirst</code></pre></div></li></ol></div></section>
+<section class="how" id="arch"><div class="in">
+<h2>What ran in Arch</h2>
+<p class="lead">All automatic, after the blue screen. <span class="warn">The first block formats the Arch partition, so don't run it again.</span></p>
+<ol><li><h3>Install the base system</h3><p>Runs by itself after you approve the key. Only the partition made for Arch is formatted; the EFI partition is just mounted.</p><div class="c"><p><span>Shell, in the Arch installer</span><button type="button">Copy</button></p><pre tabindex="0"><code>mkfs.ext4 -L ARCHROOT -O &#x27;^metadata_csum_seed,^orphan_file&#x27; /dev/disk/by-partuuid/&lt;ARCH-PARTUUID&gt;
+mount /dev/disk/by-partuuid/&lt;ARCH-PARTUUID&gt; /mnt
+
+pacstrap -K /mnt base linux linux-firmware amd-ucode grub mokutil sbsigntools \
+  plymouth networkmanager plasma-meta alacritty yakuake ...
+
+mount --mkdir /dev/disk/by-partuuid/&lt;EFI-PARTUUID&gt; /mnt/efi
+genfstab -U /mnt &gt; /mnt/etc/fstab</code></pre></div></li><li><h3>Store the key and sign Arch's own kernel</h3><p>From here on, a pacman hook repeats the signing after every kernel update.</p><div class="c"><p><span>Shell, inside the new system</span><button type="button">Copy</button></p><pre tabindex="0"><code>install -d -m700 /etc/secureboot
+install -m600 mok.key              /etc/secureboot/MOK.key
+install -m644 mok.crt              /etc/secureboot/MOK.crt
+install -m644 ENROLL_THIS_KEY.cer  /etc/secureboot/MOK.cer
+
+sbsign --key /etc/secureboot/MOK.key --cert /etc/secureboot/MOK.crt \
+  --output /boot/vmlinuz-linux.signed /boot/vmlinuz-linux
+mv /boot/vmlinuz-linux.signed /boot/vmlinuz-linux</code></pre></div></li><li><h3>Build the start-up files and the Matrix menu</h3><p>The <code>grub</code> package from Arch is used only for tools such as <code>grub-editenv</code>. The GRUB that starts is still Ubuntu's.</p><div class="c"><p><span>Shell, inside the new system</span><button type="button">Copy</button></p><pre tabindex="0"><code>plymouth-set-default-theme xbox-intro       # or spinner, without a clip
+mkinitcpio -P
+
+cp -r theme/matrix /boot/grub/themes/
+sed &quot;s/@ROOT@/$(findmnt -no UUID /)/g; s/@DEFAULT@/last/g&quot; grub.cfg.in &gt; /boot/grub/grub.cfg
+grub-editenv /boot/grub/grubenv create      # remembers the last system used</code></pre></div></li><li><h3>Switch from the installer menu to the real one</h3><p>The key's temporary copy is destroyed, and the PC restarts into the Matrix menu. The first start of Arch turns the 4 GB partition into swap.</p><div class="c"><p><span>Shell, in the Arch installer</span><button type="button">Copy</button></p><pre tabindex="0"><code>printf &#x27;%s\n&#x27; &#x27;search --no-floppy --fs-uuid --set=root &lt;ARCH-UUID&gt;&#x27; \
+  &#x27;set prefix=($root)/boot/grub&#x27; \
+  &#x27;configfile ($root)/boot/grub/grub.cfg&#x27; &gt; /mnt/efi/EFI/ubuntu/grub.cfg
+
+shred -u /run/archiso/bootmnt/archinst/mok.key
+umount -R /mnt
+systemctl reboot</code></pre></div></li></ol></div></section>
+<section class="how" id="configs"><div class="in">
+<h2>The files that control it</h2>
+<ul><li><h3><code>/efi/EFI/ubuntu/grub.cfg</code></h3><p>The only file Ubuntu's GRUB looks for. It finds the Arch disk and hands over to the real menu.</p><div class="c"><p><span>grub.cfg</span><button type="button">Copy</button></p><pre tabindex="0"><code>search --no-floppy --fs-uuid --set=root &lt;ARCH-UUID&gt;
+set prefix=($root)/boot/grub
+configfile ($root)/boot/grub/grub.cfg</code></pre></div></li><li><h3><code>/boot/grub/grub.cfg</code></h3><p>The Matrix menu. Edit it directly; running <code>grub-mkconfig</code> would overwrite it.</p><div class="c"><p><span>grub.cfg</span><button type="button">Copy</button></p><pre tabindex="0"><code># Koroarch boot menu. Edit this file directly (/boot/grub/grub.cfg); do not run grub-mkconfig.
+load_env
+search --no-floppy --fs-uuid --set=root &lt;ARCH-UUID&gt;
+set default=last
+if [ &quot;last&quot; = &quot;last&quot; ]; then
+  if [ -n &quot;${saved_entry}&quot; ]; then set default=&quot;${saved_entry}&quot;; else set default=arch; fi
+fi
+set timeout=8
+set timeout_style=menu
+
+function remember { set saved_entry=&quot;$1&quot;; save_env saved_entry; }
+
+set gfxmode=1920x1080,auto
+# With Secure Boot on, GRUB only accepts its built-in font, so the menu labels are pictures.
+if loadfont unicode ; then
+  terminal_output gfxterm
+  set theme=/boot/grub/themes/matrix/theme.txt
+  export theme
+fi
+set options=&quot;root=UUID=&lt;ARCH-UUID&gt; rw quiet splash loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 amd_pstate=active nowatchdog&quot;
+
+if [ -f /boot/vmlinuz-linux-zen3 -a -f /boot/initramfs-linux-zen3.img ]; then
+  set kernel=linux-zen3
+else
+  set kernel=linux
+fi
+menuentry &quot;Arch Linux&quot; --id arch --class arch {
+  remember arch
+  set gfxpayload=keep
+  linux /boot/vmlinuz-$kernel $options
+  initrd /boot/initramfs-$kernel.img
+}
+menuentry &quot;Windows 11&quot; --id windows --class windows {
+  remember windows
+  search --no-floppy --file --set=win /EFI/Microsoft/Boot/bootmgfw.efi
+  chainloader ($win)/EFI/Microsoft/Boot/bootmgfw.efi
+}
+menuentry &quot;Arch Linux (standard kernel, safe)&quot; --id arch-safe --class archsafe {
+  linux /boot/vmlinuz-linux root=UUID=&lt;ARCH-UUID&gt; rw
+  initrd /boot/initramfs-linux.img
+}
+menuentry &quot;BIOS settings&quot; --id bios --class bios { fwsetup }
+menuentry &quot;Restart&quot; --id restart --class restart { reboot }
+menuentry &quot;Shut down&quot; --id off --class off { halt }</code></pre></div></li><li><h3><code>/usr/local/bin/sign-kernels</code></h3><p>Signs any kernel in <code>/boot</code> that doesn't carry your signature yet.</p><div class="c"><p><span>sign-kernels</span><button type="button">Copy</button></p><pre tabindex="0"><code>#!/usr/bin/env bash
+# Signs every kernel in /boot with your Secure Boot key.
+set -euo pipefail
+key=/etc/secureboot/MOK.key crt=/etc/secureboot/MOK.crt rc=0
+for k in /boot/vmlinuz-*; do
+  [ -f &quot;$k&quot; ] || continue
+  sbverify --cert &quot;$crt&quot; &quot;$k&quot; &gt;/dev/null 2&gt;&amp;1 &amp;&amp; continue
+  if sbsign --key &quot;$key&quot; --cert &quot;$crt&quot; --output &quot;$k.signed&quot; &quot;$k&quot; &gt;/dev/null 2&gt;&amp;1; then mv -f &quot;$k.signed&quot; &quot;$k&quot;; echo &quot;Signed $k&quot;
+  else echo &quot;Could not sign $k&quot; &gt;&amp;2; rm -f &quot;$k.signed&quot;; rc=1; fi
+done
+exit $rc</code></pre></div></li><li><h3><code>/etc/pacman.d/hooks/zz-sign-kernels.hook</code></h3><p>Makes pacman run that script after every kernel update.</p><div class="c"><p><span>zz-sign-kernels.hook</span><button type="button">Copy</button></p><pre tabindex="0"><code>[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+Target = usr/lib/initcpio/*
+
+[Action]
+Description = Signing kernels for Secure Boot...
+When = PostTransaction
+Exec = /usr/local/bin/sign-kernels
+Depends = sbsigntools</code></pre></div></li><li><h3><code>/etc/mkinitcpio.conf.d/koroarch.conf</code></h3><p>What goes into the start-up image: the Radeon driver and the boot animation.</p><div class="c"><p><span>koroarch.conf</span><button type="button">Copy</button></p><pre tabindex="0"><code>MODULES=(amdgpu)
+HOOKS=(base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck)</code></pre></div></li><li><h3>Installer menu, replaced once Arch was installed</h3><p>This was the first <code>EFI\ubuntu\grub.cfg</code>. If the kernel is refused, it opens the blue screen.</p><div class="c"><p><span>stage-grub.cfg</span><button type="button">Copy</button></p><pre tabindex="0"><code># First-restart menu. Replaced by the real menu once Arch is installed.
+set pager=0
+set timeout=8
+set default=install
+insmod part_gpt
+insmod fat
+insmod all_video
+terminal_output console
+search --no-floppy --set=stage --file /archinst/&lt;ID&gt;.id
+set title=&quot;Install Arch Linux (automatic)&quot;
+if [ -f ($stage)/archinst/STARTED ]; then
+  set title=&quot;Continue installing Arch Linux (keeps what was downloaded)&quot;
+  set default=windows
+  set timeout=20
+fi
+
+export title stage
+menuentry &quot;$title&quot; --id install {
+  echo &quot;Loading the Arch installer...&quot;
+  if linux ($stage)/arch/boot/x86_64/vmlinuz-linux archisobasedir=arch archisodevice=/dev/disk/by-partuuid/&lt;INSTALLER-PARTUUID&gt; copytoram=n cow_spacesize=2G script=/run/archiso/bootmnt/archinst/bootstrap.sh ; then
+    initrd ($stage)/arch/boot/x86_64/initramfs-linux.img
+    boot
+  else
+    clear
+    echo &quot;==============================================================&quot;
+    echo &quot;  ONE-TIME STEP: approve your own Secure Boot key&quot;
+    echo &quot;&quot;
+    echo &quot;  Next you get a BLUE screen. Press a key there within 10 SECONDS,&quot;
+    echo &quot;  then use the arrow keys and Enter:&quot;
+    echo &quot;&quot;
+    echo &quot;     1. Enroll key from disk&quot;
+    echo &quot;     2. ARCHSTAGE&quot;
+    echo &quot;     3. ENROLL_THIS_KEY.cer&quot;
+    echo &quot;     4. Continue&quot;
+    echo &quot;     5. Yes&quot;
+    echo &quot;     6. Reboot&quot;
+    echo &quot;&quot;
+    echo &quot;  If you miss it, this menu comes back and you can try again.&quot;
+    echo &quot;  Tip: take a photo of this list with your phone.&quot;
+    echo &quot;==============================================================&quot;
+    echo &quot;&quot;
+    echo &quot;  Press ESC when you are ready.&quot;
+    sleep --interruptible 600
+    chainloader /EFI/ArchLinux/mmx64.efi
+    boot
+    configfile /EFI/ubuntu/grub.cfg
+  fi
+}
+
+menuentry &quot;Windows 11&quot; --id windows {
+  chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+menuentry &quot;Firmware settings (BIOS)&quot; --id fw { fwsetup }</code></pre></div></li></ul></div></section>
+<section class="how" id="fixes"><div class="in">
+<h2>Boot problems and their fixes</h2>
+<p class="lead">Found and fixed in a virtual PC while Koroarch was being built.</p>
+<ol><li><h3>"image not loaded" after the key step</h3><p><b>Why:</b> the blue screen closes itself after 10 seconds without a key press. GRUB then tried to go on with nothing to start, and printed that message.<br><br><b>Fix:</b> a page of instructions that waits for you, and a way back to the menu if you miss it.</p><div class="c"><p><span>Installer menu</span><button type="button">Copy</button></p><pre tabindex="0"><code># waits up to 10 minutes, or until Esc
+sleep --interruptible 600
+# loads the blue screen, MokManager
+chainloader /EFI/ArchLinux/mmx64.efi
+# starts it
+boot
+# if it closes, opens this menu again
+configfile /EFI/ubuntu/grub.cfg</code></pre></div></li><li><h3>Scrambled screen when the blue screen opened</h3><p><b>Why:</b> the installer menu used GRUB's graphics mode, and MokManager draws in plain text mode.<br><br><b>Fix:</b> keep that first menu in text mode.</p><div class="c"><p><span>Installer menu</span><button type="button">Copy</button></p><pre tabindex="0"><code># before
+set gfxmode=auto
+if loadfont unicode; then terminal_output gfxterm; fi
+
+# after: use the firmware&#x27;s own text screen
+terminal_output console</code></pre></div></li><li><h3>The Matrix menu appeared as plain text</h3><p><b>Why:</b> with Secure Boot on, GRUB refuses fonts from the disk, so the theme could not load.<br><br><b>Fix:</b> use the font built into GRUB, and draw the menu labels as pictures.</p><div class="c"><p><span>/boot/grub/grub.cfg</span><button type="button">Copy</button></p><pre tabindex="0"><code># the font built into the signed GRUB
+if loadfont unicode ; then
+  # switch to graphics
+  terminal_output gfxterm
+  set theme=/boot/grub/themes/matrix/theme.txt
+  # keep it for submenus
+  export theme
+fi</code></pre></div></li></ol></div></section>
+<section class="how" id="onpc"><div class="in">
+<h2>Fixes made later on this PC</h2>
+<p class="lead"><span class="warn">Not documented yet.</span> The exact messages, causes and commands are missing, so nothing is filled in as if it were known.</p>
+<ul>
+<li><h3>Messages before the GRUB screen</h3><p>Message, cause, commands and changed files: to be added.</p><div class="c"><p><span>Shell, in Arch</span><button type="button">Copy</button></p><pre tabindex="0"><code>{ echo &quot;== EFI menu&quot;; sudo cat /efi/EFI/ubuntu/grub.cfg
+  echo &quot;== Main menu&quot;; sudo cat /boot/grub/grub.cfg
+  echo &quot;== EFI files&quot;; sudo find /efi/EFI -type f -printf &#x27;%TY-%Tm-%Td %TH:%TM %s %p\n&#x27;
+  echo &quot;== Boot order&quot;; efibootmgr
+  echo &quot;== Commands used&quot;; history | grep -Ei &#x27;grub|efi|bcd|boot|mount|mokutil|sbsign&#x27;
+} &gt; ~/boot-report.txt 2&gt;&amp;1</code></pre></div></li>
+<li><h3>Windows not starting</h3><p>Cause and fix: to be added. This is how the Windows entry was installed, to compare with the one on the PC now.</p><div class="c"><p><span>/boot/grub/grub.cfg</span><button type="button">Copy</button></p><pre tabindex="0"><code>menuentry &quot;Windows 11&quot; --id windows --class windows {
+  # saves the choice as the next default
+  remember windows
+  # finds the partition that holds Windows&#x27; loader
+  search --no-floppy --file --set=win /EFI/Microsoft/Boot/bootmgfw.efi
+  # loads it; its signature is checked here
+  chainloader ($win)/EFI/Microsoft/Boot/bootmgfw.efi
+  # starts it when the block ends
+}</code></pre></div></li>
+</ul>
+<p class="lead" style="margin-top:28px"><span class="warn">Until they are documented, don't run <code>koroarch-upgrade</code> or <code>upgrade.sh</code>.</span> They rewrite <code>/boot/grub/grub.cfg</code> and could undo a fix made there. The previous menu is kept as <code>/boot/grub/grub.cfg.old</code>.</p>
+</div></section>
+<section class="how" id="check"><div class="in">
+<h2>Check it on your PC</h2>
+<p class="lead">These only read information, so they are safe to run.</p>
+<div style="margin-top:22px"><div class="c"><p><span>Shell, in Arch</span><button type="button">Copy</button></p><pre tabindex="0"><code>mokutil --sb-state                                      # is Secure Boot on?
+sudo mokutil --list-enrolled | grep Subject:            # your key is in the list
+sudo sbverify --list /efi/EFI/ArchLinux/shimx64.efi     # signed by Microsoft
+sudo sbverify --list /efi/EFI/ArchLinux/grubx64.efi     # signed by Canonical
+sudo sbverify --cert /etc/secureboot/MOK.crt /boot/vmlinuz-linux
+efibootmgr                                              # the BIOS boot list
+sudo cat /efi/EFI/ubuntu/grub.cfg</code></pre></div></div></div></section>
+<script>
+{
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('.c button');if(!b)return;
+  const c=b.closest('.c').querySelector('code');
+  try{await navigator.clipboard.writeText(c.textContent);b.textContent='Copied'}
+  catch{const r=document.createRange();r.selectNodeContents(c);const g=getSelection();g.removeAllRanges();g.addRange(r);b.textContent='Selected'}
+  setTimeout(()=>b.textContent='Copy',1600);
+});
+}
+</script>
+<!--/steps-->
+</body>
+</html>

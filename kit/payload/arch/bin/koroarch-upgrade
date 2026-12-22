@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Applies an upgrade prepared from Windows, or finishes installing whatever is still missing.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+from=/efi/EFI/ArchLinux/upgrade; kit=/usr/share/koroarch/kit
+if [ -s $from/VERSION ]; then echo "Using the upgrade prepared in Windows."; exec bash $from/upgrade.sh; fi
+[ -s $kit/upgrade.sh ] || { echo "Prepare the upgrade in the Koroarch app in Windows first."; exit 1; }
+exec bash $kit/upgrade.sh

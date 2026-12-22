@@ -1,0 +1,17 @@
+target/
+dist/
+player/ffmpeg/
+player/ffmpeg-build/
+player/koroarch-player
+*.log
+# Never commit console files or recordings
+*.iso
+*.chd
+*.nvm
+*.mec
+*.rom1
+*.rom2
+*.qcow2
+mcpx*.bin
+*bios*.bin
+koroarch-decisions.json

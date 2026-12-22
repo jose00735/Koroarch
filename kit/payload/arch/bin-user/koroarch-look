@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Applies the macOS look. Runs once at first login; run it again any time to reset the look.
+W=kwriteconfig6
+sleep 4
+plasma-apply-lookandfeel -a com.github.vinceliuice.WhiteSur-dark
+plasma-apply-colorscheme WhiteSurDark
+plasma-apply-cursortheme WhiteSur-cursors
+# Window buttons on the left, macOS style effects
+$W --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft XIA
+$W --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight ""
+$W --file kwinrc --group Plugins --key magiclampEnabled true
+$W --file kwinrc --group Plugins --key squashEnabled false
+$W --file kwinrc --group Plugins --key blurEnabled true
+$W --file kwinrc --group Plugins --key slidebackEnabled true
+$W --file kwinrc --group Plugins --key dimscreenEnabled true
+$W --file kwinrc --group Effect-magiclamp --key AnimationDuration 350
+$W --file kwinrc --group Effect-blur --key BlurStrength 10
+$W --file kwinrc --group Effect-overview --key BorderActivate 1
+$W --file kwinrc --group TabBox --key LayoutName thumbnail_grid
+# Spotlight-like search in the middle of the screen (Alt+Space)
+$W --file krunnerrc --group General --key FreeFloating true
+# Fonts, terminal
+for k in font menuFont toolBarFont; do $W --file kdeglobals --group General --key $k "Inter,10,-1,5,400,0,0,0,0,0"; done
+$W --file kdeglobals --group General --key fixed "JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0"
+$W --file kdeglobals --group General --key TerminalApplication alacritty
+$W --file kdeglobals --group General --key TerminalService Alacritty.desktop
+wp=$(ls /usr/share/backgrounds/koroarch/{Sonoma-dark,Monterey-dark}.jpg 2>/dev/null | head -1)
+[ -n "$wp" ] && plasma-apply-wallpaperimage "$wp"
+Q=$(command -v qdbus6 || echo /usr/lib/qt6/bin/qdbus)
+$Q org.kde.KWin /KWin reconfigure
+$Q org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat <<'J'
+var old = panels(); for (var i = 0; i < old.length; i++) old[i].remove();
+var top = new Panel; top.location = "top"; top.height = 28; top.floating = false;
+top.addWidget("org.kde.plasma.kickoff");
+top.addWidget("org.kde.plasma.appmenu");
+top.addWidget("org.kde.plasma.panelspacer");
+top.addWidget("org.kde.plasma.systemtray");
+top.addWidget("org.kde.plasma.digitalclock");
+var dock = new Panel; dock.location = "bottom"; dock.height = 64; dock.floating = true;
+dock.lengthMode = "fit"; dock.alignment = "center"; dock.hiding = "dodgewindows";
+var t = dock.addWidget("org.kde.plasma.icontasks");
+t.currentConfigGroup = ["General"];
+t.writeConfig("launchers", ["preferred://filemanager", "applications:brave-browser.desktop", "applications:Alacritty.desktop", "applications:claude-desktop.desktop", "applications:claude-web.desktop", "applications:org.kde.kate.desktop", "applications:systemsettings.desktop"]);
+t.writeConfig("indicateAudioStreams", false);
+var trash = dock.addWidget("org.kde.plasma.trash");
+J
+)"
+rm -f ~/.config/autostart/koroarch-look.desktop

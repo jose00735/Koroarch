@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Signs every kernel in /boot with your Secure Boot key.
+set -euo pipefail
+key=/etc/secureboot/MOK.key crt=/etc/secureboot/MOK.crt rc=0
+for k in /boot/vmlinuz-*; do
+  [ -f "$k" ] || continue
+  sbverify --cert "$crt" "$k" >/dev/null 2>&1 && continue
+  if sbsign --key "$key" --cert "$crt" --output "$k.signed" "$k" >/dev/null 2>&1; then mv -f "$k.signed" "$k"; echo "Signed $k"
+  else echo "Could not sign $k" >&2; rm -f "$k.signed"; rc=1; fi
+done
+exit $rc

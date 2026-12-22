@@ -1,0 +1,31 @@
+# Original Matrix-style theme for Koroarch
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "crop"
+desktop-color: "#000602"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+
++ image { left = 50%-450 top = 25% width = 900 height = 80 file = "heading.png" }
+
++ boot_menu {
+  left = 50%-330
+  top = 36%
+  width = 660
+  height = 400
+  item_color = "#000602"
+  selected_item_color = "#00240d"
+  icon_width = 620
+  icon_height = 44
+  item_icon_space = 200
+  item_height = 48
+  item_padding = 6
+  item_spacing = 14
+  selected_item_pixmap_style = "select_*.png"
+  scrollbar = false
+}
+
++ label { id = "__timeout__" left = 0 top = 76% width = 100% align = "center" color = "#6dff9c" text = "Starting in %d seconds" }
++ label { left = 0 top = 79% width = 100% align = "center" color = "#35c463" text = "Up / Down: choose      Enter: start      E: edit" }

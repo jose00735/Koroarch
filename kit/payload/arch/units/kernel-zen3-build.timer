@@ -1,0 +1,8 @@
+[Unit]
+Description=Check a few minutes after start-up that the Zen 3 kernel is current
+
+[Timer]
+OnBootSec=4min
+
+[Install]
+WantedBy=timers.target

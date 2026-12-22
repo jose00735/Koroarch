@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Koroarch first look
+Exec=/bin/bash -c "$HOME/.local/bin/koroarch-look"
+X-KDE-autostart-phase=2

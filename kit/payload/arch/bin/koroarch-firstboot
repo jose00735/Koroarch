@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Turns the temporary installer partition into swap space (it held the installer files and is no longer needed).
+set -euo pipefail
+source /etc/koroarch.conf
+dev=$(readlink -f "/dev/disk/by-partuuid/$swap_partuuid")
+if [ -b "$dev" ] && [ "$(blkid -p -s LABEL -o value "$dev")" = ARCHSTAGE ] && ! findmnt -S "$dev" >/dev/null; then
+  blkdiscard -f "$dev" 2>/dev/null || dd if=/dev/zero of="$dev" bs=1M count=64 conv=fsync status=none
+  wipefs -aq "$dev"
+  disk=/dev/$(lsblk -no PKNAME "$dev"); num=$(cat "/sys/class/block/$(basename "$dev")/partition")
+  sfdisk --no-reread --part-type "$disk" "$num" 0657FD6D-A4AB-43C4-84E5-0933C84B4F4F
+  mkswap -q -L SWAP "$dev"
+  grep -q "$swap_partuuid" /etc/fstab || echo "PARTUUID=$swap_partuuid none swap defaults,pri=1,nofail 0 0" >> /etc/fstab
+  swapon "$dev"
+fi
+systemctl disable koroarch-firstboot.service

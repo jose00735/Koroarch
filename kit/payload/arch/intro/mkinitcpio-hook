@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Koroarch: puts the start-up intros, their player and the wired sound drivers into the start-up files.
+build() {
+    local f
+    [[ -x /usr/local/bin/koroarch-player ]] || { error 'koroarch-player is missing'; return 1; }
+    compgen -G '/usr/share/koroarch/intros/*.mp4' >/dev/null || { warning 'No intros in /usr/share/koroarch/intros'; return 0; }
+    add_binary /usr/local/bin/koroarch-player /usr/bin/koroarch-player
+    for f in /usr/share/koroarch/intros/*.mp4 /usr/share/koroarch/intros/settings; do [[ -f $f ]] && add_file "$f" "$f" 644; done
+    if ! grep -q '^sound=0' /usr/share/koroarch/intros/settings 2>/dev/null; then
+        # Also for a speaker that is not plugged in right now, so these ignore the autodetect hook.
+        add_module 'snd_hda_intel?'
+        add_module 'snd_usb_audio?'
+        add_all_modules 'snd[-_]hda[-_]codec'
+        # Loaded at once instead of when each device is found, so a speaker is ready sooner.
+        printf '%s\n' xhci_pci snd_usb_audio snd_hda_intel | add_file - /etc/modules-load.d/koroarch-intro.conf 644
+    fi
+    add_file /etc/systemd/system/koroarch-intro.service /usr/lib/systemd/system/koroarch-intro.service 644
+    add_file /etc/systemd/system/plymouth-start.service.d/koroarch-intro.conf /etc/systemd/system/plymouth-start.service.d/koroarch-intro.conf 644
+    add_symlink /usr/lib/systemd/system/sysinit.target.wants/koroarch-intro.service ../koroarch-intro.service
+}
+help() { echo 'Plays a start-up intro with sound. Settings: koroarch-intros'; }

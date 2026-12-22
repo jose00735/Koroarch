@@ -1,0 +1,7 @@
+# The Linux scripts are embedded as they are, so they must keep Linux line endings on Windows too.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.efi binary
+*.dll binary
+kit/payload/arch/intro/koroarch-player binary

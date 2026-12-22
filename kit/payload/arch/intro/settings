@@ -1,0 +1,6 @@
+# Koroarch start-up intros. After a change here: sudo koroarch-intros rebuild
+sound=1
+# 0 to 100, only for the intro
+volume=60
+# seconds to wait for the sound card before starting silently
+wait=3

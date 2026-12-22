@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = linux
+
+[Action]
+Description = Queueing a rebuild of your Zen 3 kernel in the background...
+When = PostTransaction
+Exec = /bin/sh -c 'grep -q "^kernel=zen3" /etc/koroarch.conf && systemctl start --no-block kernel-zen3-build.service || true'

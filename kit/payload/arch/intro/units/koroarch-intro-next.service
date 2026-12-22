@@ -1,0 +1,10 @@
+[Unit]
+Description=Choose the intro for the next start
+After=koroarch-intro-wait.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/koroarch-intros shuffle
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Rebuilds Arch's own kernel package with -march=native and desktop latency settings.
+# The standard kernel stays installed; the boot menu picks this one when it exists.
+set -Eeuo pipefail
+STATE=/var/lib/koroarch; mkdir -p "$STATE"
+LOG=$STATE/kernel-build.log
+exec > >(tee "$LOG") 2>&1
+notify() {
+  local s u
+  echo "$*" | tee "$STATE/kernel-status"
+  for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+    u=$(loginctl show-session "$s" -p Name --value 2>/dev/null) || continue
+    runuser -u "$u" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u "$u")/bus" notify-send -a Koroarch "Zen 3 kernel" "$*" 2>/dev/null || true
+  done
+}
+trap 'notify "Build failed. The standard kernel keeps working. Log: $LOG"' ERR
+[ "$(id -u)" = 0 ] || { echo "Run with sudo."; exit 1; }
+want=$(pacman -Q linux | cut -d' ' -f2)
+if [ "${1:-}" != --force ] && [ "$(pacman -Q linux-zen3 2>/dev/null | cut -d' ' -f2)" = "$want" ]; then echo "linux-zen3 $want is up to date."; exit 0; fi
+[ "$(df --output=avail -BG /var/lib | tail -1 | tr -dc 0-9)" -ge 28 ] || { notify "Not enough free space to build the kernel (28 GB needed)."; exit 0; }
+notify "Building kernel $want for your processor. You can keep working."
+
+B=/var/lib/builder/kernel; rm -rf "$B"; runuser -u builder -- mkdir -p "$B"; cd "$B"
+b() { runuser -u builder -- env HOME=/var/lib/builder "$@"; }
+b git clone -q https://gitlab.archlinux.org/archlinux/packaging/packages/linux.git src
+cd src
+b git checkout -q "$want" 2>/dev/null || b git checkout -q "$(b git tag --sort=-creatordate | head -1)"
+/usr/local/bin/kernel-zen3-patch PKGBUILD
+chown builder: PKGBUILD
+if [ -d keys/pgp ]; then b gpg --batch --import keys/pgp/*.asc 2>/dev/null || true; fi
+mapfile -t deps < <(b makepkg --printsrcinfo | awk -F' = ' '/^\tmakedepends = /{sub(/[<>=].*/,"",$2); print $2}' | sort -u)
+while [ -e /var/lib/pacman/db.lck ]; do sleep 5; done
+pacman -S --needed --noconfirm --asdeps "${deps[@]}"
+b env MAKEFLAGS="-j$(nproc)" PKGDEST="$B" makepkg -f --noconfirm
+while [ -e /var/lib/pacman/db.lck ]; do sleep 5; done
+pacman -U --noconfirm "$B"/linux-zen3-*.pkg.tar.*
+sign-kernels
+[ -s /boot/vmlinuz-linux-zen3 ] && [ -s /boot/initramfs-linux-zen3.img ]
+rm -rf "$B"
+notify "Your Zen 3 kernel is ready. It will be used the next time you start Arch."

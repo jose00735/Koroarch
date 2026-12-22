@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Installs or updates the Claude desktop app from Anthropic's own repository, checking its signature.
+# Anthropic only supports Debian and Ubuntu, so on Arch this repackages their .deb without changing the app.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+BASE=https://downloads.claude.ai/claude-desktop/apt/stable
+FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; chmod 755 "$W"; cd "$W"
+export GNUPGHOME=$W/gpg; mkdir -m700 "$GNUPGHOME"
+curl -fsSL https://downloads.claude.ai/claude-desktop/key.asc | gpg --batch -q --import
+curl -fsSL "$BASE/dists/stable/InRelease" -o InRelease
+status=$(gpg --batch --status-fd 1 --output Release --decrypt InRelease 2>/dev/null || true)
+[[ $status == *"VALIDSIG "*"$FPR"* ]] || { echo "Signature check failed."; exit 1; }
+curl -fsSL "$BASE/dists/stable/main/binary-amd64/Packages" -o Packages
+sum=$(sha256sum Packages | cut -d' ' -f1)
+want=$(awk '/^SHA256:/{s=1;next} /^[^ ]/{s=0} s && $3=="main/binary-amd64/Packages"{print $1}' Release)
+[ -n "$want" ] && [ "$sum" = "$want" ] || { echo "Package list check failed."; exit 1; }
+read -r ver file hash < <(awk -v RS= '/(^|\n)Package: claude-desktop\n/{v=f=h="";n=split($0,a,"\n");for(i=1;i<=n;i++){split(a[i],k,": ");if(k[1]=="Version")v=k[2];if(k[1]=="Filename")f=k[2];if(k[1]=="SHA256")h=k[2]}print v,f,h}' Packages | sort -V | tail -1)
+[ -n "$hash" ] || { echo "claude-desktop was not found in the repository."; exit 1; }
+pv=${ver//[-:~]/_}
+[ "$(pacman -Q claude-desktop-anthropic 2>/dev/null | cut -d' ' -f2)" = "$pv-1" ] && { echo "Claude desktop $ver is up to date."; exit 0; }
+# Kept outside the temporary folder until it is complete, so a slow download continues where it stopped.
+K=/var/cache/koroarch; mkdir -p "$K"; part=$K/$hash.deb
+if ! echo "$hash  $part" | sha256sum -c --status - 2>/dev/null; then
+  curl -fL --speed-limit 1000 --speed-time 60 -C - -o "$part" "$BASE/$file" || { rc=$?; [ $rc = 33 ] || [ $rc = 22 ] && : > "$part"; echo "The download stopped. Run this again to continue it."; exit 1; }
+  echo "$hash  $part" | sha256sum -c --status - || { : > "$part"; echo "The download was damaged. Run this again."; exit 1; }
+fi
+mv "$part" claude.deb
+find "$K" -name '*.deb' -delete
+cat > PKGBUILD <<P
+pkgname=claude-desktop-anthropic
+pkgver=$pv
+pkgrel=1
+pkgdesc="Claude desktop app (Anthropic's Debian package, repackaged locally)"
+arch=(x86_64)
+url="https://claude.com/download"
+license=(custom)
+depends=(alsa-lib at-spi2-core bubblewrap gtk3 libcap-ng libcups libnotify libpipewire libseccomp libsecret libxkbcommon libxtst mesa nspr nss socat virtiofsd xdg-desktop-portal xdg-utils qemu-system-x86 edk2-ovmf)
+provides=(claude-desktop)
+conflicts=(claude claude-desktop)
+options=(!strip !debug)
+package() {
+  bsdtar -xOf "\$startdir/claude.deb" 'data.tar*' | bsdtar -C "\$pkgdir" -xf -
+  rm -rf "\$pkgdir/etc/apt" "\$pkgdir/usr/share/keyrings" "\$pkgdir/etc/cron.daily"
+  find "\$pkgdir" -name chrome-sandbox -exec chmod 4755 {} +
+  # Cowork expects Debian's file locations.
+  [ -e "\$pkgdir/usr/bin/virtiofsd" ] || ln -s ../lib/virtiofsd "\$pkgdir/usr/bin/virtiofsd"
+  install -d "\$pkgdir/usr/share/edk2"
+  ln -s x64/OVMF_CODE.4m.fd "\$pkgdir/usr/share/edk2/OVMF_CODE_4M.fd"
+  ln -s x64/OVMF_VARS.4m.fd "\$pkgdir/usr/share/edk2/OVMF_VARS_4M.fd"
+}
+P
+unset GNUPGHOME; chown -R builder: "$W"
+runuser -u builder -- env HOME=/var/lib/builder PKGDEST="$W" makepkg -f --noconfirm
+pacman -U --noconfirm "$W"/claude-desktop-anthropic-*.pkg.tar.*

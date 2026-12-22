@@ -1,0 +1,44 @@
+# Koroarch boot menu. Edit this file directly (/boot/grub/grub.cfg); do not run grub-mkconfig.
+load_env
+search --no-floppy --fs-uuid --set=root @ROOT@
+set default=@DEFAULT@
+if [ "@DEFAULT@" = "last" ]; then
+  if [ -n "${saved_entry}" ]; then set default="${saved_entry}"; else set default=arch; fi
+fi
+set timeout=8
+set timeout_style=menu
+
+function remember { set saved_entry="$1"; save_env saved_entry; }
+
+set gfxmode=1920x1080,auto
+# With Secure Boot on, GRUB only accepts its built-in font, so the menu labels are pictures.
+if loadfont unicode ; then
+  terminal_output gfxterm
+  set theme=/boot/grub/themes/matrix/theme.txt
+  export theme
+fi
+set options="root=UUID=@ROOT@ rw quiet splash loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 amd_pstate=active nowatchdog"
+
+if [ -f /boot/vmlinuz-linux-zen3 -a -f /boot/initramfs-linux-zen3.img ]; then
+  set kernel=linux-zen3
+else
+  set kernel=linux
+fi
+menuentry "Arch Linux" --id arch --class arch {
+  remember arch
+  set gfxpayload=keep
+  linux /boot/vmlinuz-$kernel $options
+  initrd /boot/initramfs-$kernel.img
+}
+menuentry "Windows 11" --id windows --class windows {
+  remember windows
+  search --no-floppy --file --set=win /EFI/Microsoft/Boot/bootmgfw.efi
+  chainloader ($win)/EFI/Microsoft/Boot/bootmgfw.efi
+}
+menuentry "Arch Linux (standard kernel, safe)" --id arch-safe --class archsafe {
+  linux /boot/vmlinuz-linux root=UUID=@ROOT@ rw
+  initrd /boot/initramfs-linux.img
+}
+menuentry "BIOS settings" --id bios --class bios { fwsetup }
+menuentry "Restart" --id restart --class restart { reboot }
+menuentry "Shut down" --id off --class off { halt }
