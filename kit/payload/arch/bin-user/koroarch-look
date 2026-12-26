@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
-# Applies the macOS look. Runs once at first login; run it again any time to reset the look.
+# Applies the look. Runs once at first login; run it again any time to reset the look.
+#   koroarch-look             the Cupertino Surf skin of KoroUITalgias; WhiteSur if that module is not installed
+#   koroarch-look whitesur    the newer macOS look
 W=kwriteconfig6
+[ -z "${1:-}" ] || [ "$1" = whitesur ] || { sed -n '2,4s/^# *//p' "$0"; exit 1; }
 sleep 4
+wp=$(ls /usr/share/backgrounds/koroarch/{Sonoma-dark,Monterey-dark}.jpg 2>/dev/null | head -1)
+if [ "${1:-}" != whitesur ] && command -v koroui >/dev/null; then
+  if koroui apply cupertino-surf light; then
+    [ -n "$wp" ] && plasma-apply-wallpaperimage "$wp"
+    rm -f ~/.config/autostart/koroarch-look.desktop; exit 0
+  fi
+  echo "Cupertino Surf could not be applied; using WhiteSur." >&2
+fi
+if command -v koroui >/dev/null; then koroui apply original; sleep 3; fi
 plasma-apply-lookandfeel -a com.github.vinceliuice.WhiteSur-dark
 plasma-apply-colorscheme WhiteSurDark
 plasma-apply-cursortheme WhiteSur-cursors
@@ -24,7 +36,6 @@ for k in font menuFont toolBarFont; do $W --file kdeglobals --group General --ke
 $W --file kdeglobals --group General --key fixed "JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0"
 $W --file kdeglobals --group General --key TerminalApplication alacritty
 $W --file kdeglobals --group General --key TerminalService Alacritty.desktop
-wp=$(ls /usr/share/backgrounds/koroarch/{Sonoma-dark,Monterey-dark}.jpg 2>/dev/null | head -1)
 [ -n "$wp" ] && plasma-apply-wallpaperimage "$wp"
 Q=$(command -v qdbus6 || echo /usr/lib/qt6/bin/qdbus)
 $Q org.kde.KWin /KWin reconfigure

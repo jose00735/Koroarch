@@ -11,7 +11,7 @@
 | Secure Boot | On: Microsoft-signed shim plus your own key | Jose |
 | Boot menu | GRUB in UEFI mode, Matrix theme, starts the last system used | Jose |
 | Kernel | Compiled on the PC for its processor; standard kernel kept as fallback | Jose |
-| Desktop | KDE Plasma with WhiteSur (macOS look) | Jose |
+| Desktop | KDE Plasma, with WhiteSur (macOS look) or the optional module KoroUITalgias, which has its own repository | Jose |
 | Terminals | Alacritty, plus Yakuake on F12 | Jose |
 | Browser | Brave | Jose |
 | Claude | Claude Code, desktop app, and claude.ai as a Brave app | Jose |

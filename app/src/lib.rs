@@ -135,6 +135,7 @@ pub struct Decisions {
     pub locale: &'static str,
     pub keyboard: &'static str,
     pub yakuake: bool,
+    pub koroui: bool,
     pub claude_code: bool,
     pub claude_desktop: bool,
     pub claude_web: bool,
@@ -153,6 +154,7 @@ impl Default for Decisions {
             locale: "en_US.UTF-8",
             keyboard: "us",
             yakuake: true,
+            koroui: true,
             claude_code: true,
             claude_desktop: true,
             claude_web: true,
@@ -203,10 +205,10 @@ impl Decisions {
             "note": "Your Koroarch decisions. Passwords are never saved here.",
             "sizeGB": self.size_gb, "takeSpaceFrom": "C:", "method": "automatic installer after one restart",
             "secureBoot": "on, Microsoft-signed shim plus your own key", "encryption": "none",
-            "desktop": "KDE Plasma with WhiteSur (macOS look)", "bootMenu": "GRUB, Matrix theme",
+            "desktop": if self.koroui { "KDE Plasma with KoroUITalgias (Mavericks skin)" } else { "KDE Plasma with WhiteSur (macOS look)" }, "bootMenu": "GRUB, Matrix theme",
             "terminal": "Alacritty", "browser": "Brave", "timezone": "America/Bogota",
             "kernel": self.kernel, "grubDefault": self.grub_default, "locale": self.locale, "keyboard": self.keyboard,
-            "yakuake": self.yakuake, "claudeCode": self.claude_code, "claudeDesktop": self.claude_desktop, "claudeWeb": self.claude_web,
+            "yakuake": self.yakuake, "koroui": self.koroui, "claudeCode": self.claude_code, "claudeDesktop": self.claude_desktop, "claudeWeb": self.claude_web,
             "user": self.user, "host": self.host, "wifiName": self.wifi_name, "intros": self.intro.to_json(),
         })
     }
@@ -222,6 +224,7 @@ impl Decisions {
             locale: pick(&LOCALES, &v["locale"], d.locale),
             keyboard: pick(&KEYBOARDS, &v["keyboard"], d.keyboard),
             yakuake: flag("yakuake", d.yakuake),
+            koroui: flag("koroui", d.koroui),
             claude_code: flag("claudeCode", d.claude_code),
             claude_desktop: flag("claudeDesktop", d.claude_desktop),
             claude_web: flag("claudeWeb", d.claude_web),
@@ -391,6 +394,7 @@ impl Koroarch {
             "sizeGB": self.d.size_gb, "kernel": self.d.kernel, "grubDefault": self.d.grub_default,
             "locale": self.d.locale, "keymap": keymap, "xkb": xkb,
             "quake": if self.d.yakuake { "yakuake" } else { "none" },
+            "koroui": self.d.koroui,
             "claudeCode": self.d.claude_code, "claudeDesktop": self.d.claude_desktop, "claudeWeb": self.d.claude_web,
             "user": self.d.user, "host": self.d.host, "password": self.password,
             "wifiName": if self.wired { "" } else { self.d.wifi_name.trim() },
@@ -630,11 +634,12 @@ impl Koroarch {
             ui.switch(&mut d.claude_desktop, "Claude desktop app (made for Debian and Ubuntu; repackaged for Arch)");
             ui.switch(&mut d.claude_web, "claude.ai in its own Brave window");
             ui.switch(&mut d.yakuake, "Yakuake, the terminal that drops down with F12");
+            ui.switch(&mut d.koroui, "KoroUITalgias: desktops from other times, starting with Mac OS X Mavericks");
         });
         ui.card().w_fill().children(|ui| {
             ui.heading("Already decided");
             for (a, b) in [
-                ("Desktop", "KDE Plasma with the WhiteSur macOS look"),
+                ("Desktop", "KDE Plasma"),
                 ("Secure Boot", "Stays on, with your own key"),
                 ("Boot menu", "GRUB, Matrix theme"),
                 ("Browser and terminal", "Brave, Alacritty"),

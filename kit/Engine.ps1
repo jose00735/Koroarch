@@ -238,6 +238,7 @@ function Install-Arch {
         ROOT_BYTES = "$($root.Size)"; USER_NAME = $req.user; HOST_NAME = $req.host; PASS_HASH = (Get-Sha512Crypt $req.password)
         TIMEZONE = 'America/Bogota'; LOCALE = $req.locale; KEYMAP = $req.keymap; XKB_LAYOUT = $req.xkb
         KERNEL = $req.kernel; GRUB_DEFAULT = $req.grubDefault; QUAKE = $req.quake
+        KOROUI = "$([int][bool]$req.koroui)"
         CLAUDE_CODE = "$([int][bool]$req.claudeCode)"; CLAUDE_DESKTOP = "$([int][bool]$req.claudeDesktop)"; CLAUDE_WEB = "$([int][bool]$req.claudeWeb)"
         WIFI_SSID = "$($req.wifiName)"; WIFI_PASS = "$($req.wifiPassword)"
     }

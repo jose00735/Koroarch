@@ -11,6 +11,7 @@ source ./common.sh
 old=$(cat /var/lib/koroarch/complete 2>/dev/null || echo "0.1"); new=$(cat VERSION)
 echo "Koroarch $old -> $new"
 
+koroui=${KOROUI:-}
 if [ -s /etc/koroarch/answers.env ]; then
   # shellcheck source=/dev/null
   source /etc/koroarch/answers.env
@@ -22,6 +23,9 @@ else # version 0.1 did not save its settings, so they are read from the system
   GRUB_DEFAULT=$(sed -n 's/^if \[ "\([a-z]*\)" = "last" \].*/\1/p' /boot/grub/grub.cfg)
   QUAKE=yakuake CLAUDE_CODE=1 CLAUDE_DESKTOP=1 CLAUDE_WEB=1
 fi
+# KoroUITalgias is optional: sudo KOROUI=1 koroarch-upgrade adds it, KOROUI=0 stops updating it
+if [ -n "$koroui" ]; then KOROUI=$koroui
+elif [ -z "${KOROUI:-}" ]; then KOROUI=0; for p in korouitalgias cupertino-surf; do if pacman -Q $p >/dev/null 2>&1; then KOROUI=1; fi; done; fi
 GRUB_DEFAULT=${GRUB_DEFAULT:-last} KERNEL=${KERNEL:-linux} XKB_LAYOUT=${XKB_LAYOUT:-us}
 id "$USER_NAME" >/dev/null
 

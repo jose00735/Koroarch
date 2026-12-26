@@ -36,6 +36,6 @@ save_kit() {
   fi
   {
     echo "# Koroarch settings (no passwords)"
-    for v in USER_NAME LOCALE KEYMAP XKB_LAYOUT KERNEL GRUB_DEFAULT QUAKE CLAUDE_CODE CLAUDE_DESKTOP CLAUDE_WEB; do printf '%s=%q\n' "$v" "${!v}"; done
+    for v in USER_NAME LOCALE KEYMAP XKB_LAYOUT KERNEL GRUB_DEFAULT QUAKE KOROUI CLAUDE_CODE CLAUDE_DESKTOP CLAUDE_WEB; do printf '%s=%q\n' "$v" "${!v}"; done
   } > /etc/koroarch/answers.env
 }

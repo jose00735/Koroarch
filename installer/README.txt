@@ -40,7 +40,9 @@ IF SOMETHING GOES WRONG
 IN ARCH
   F12                          drop-down terminal
   Alt+Space                    search, like Spotlight
-  koroarch-look                apply the macOS look again
+  koroarch-look                apply the look again (koroarch-look whitesur: always the macOS look)
+  koroui                       KoroUITalgias, if you chose it: switch between desktops from other times
+  sudo KOROUI=1 koroarch-upgrade   add KoroUITalgias later
   koroarch-intros              list, add, remove, volume, on and off (start-up intros)
   sudo kernel-zen3-build       rebuild the tuned kernel now (updates queue it by themselves)
   sudo claude-desktop-update   update the Claude desktop app

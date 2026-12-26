@@ -1,7 +1,7 @@
 Target amd64-unicode
 !include MUI2.nsh
-Name "Koroarch 0.3.6"
-OutFile "Koroarch-0.3.6-Setup.exe"
+Name "Koroarch 0.4.0"
+OutFile "Koroarch-0.4.0-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Koroarch"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -27,7 +27,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   !define K "Software\Microsoft\Windows\CurrentVersion\Uninstall\Koroarch"
   WriteRegStr HKCU "${K}" "DisplayName" "Koroarch"
-  WriteRegStr HKCU "${K}" "DisplayVersion" "0.3.6"
+  WriteRegStr HKCU "${K}" "DisplayVersion" "0.4.0"
   WriteRegStr HKCU "${K}" "DisplayIcon" "$INSTDIR\Koroarch.exe"
   WriteRegStr HKCU "${K}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${K}" "NoModify" 1

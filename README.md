@@ -15,6 +15,10 @@ Run the installer on Windows 11 (64-bit, UEFI) and follow steps 1 to 5. The deta
 
 BIOS files and game discs are not included and are never downloaded. They must come from your own consoles.
 
+## Modules
+
+- **[KoroUITalgias](https://github.com/jose00735/KoroUITalgias)** (optional, a switch among the apps): changes the whole desktop into one from another time, and switches between them with one click. Koroarch fetches it from its own repository and builds its package on the new Arch. To add it later: `sudo KOROUI=1 koroarch-upgrade`.
+
 ## What is where
 
 | Folder | Contents |

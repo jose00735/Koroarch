@@ -122,7 +122,7 @@ else
   step "Configuring the system, boot menu and Secure Boot"
   arch-chroot $T bash /root/archinst/configure.sh
 
-  step "Installing Brave, Claude and the macOS look"
+  step "Installing Brave, Claude and the Mac look (compiling some apps takes a while)"
   while ! arch-chroot $T bash /root/archinst/apps.sh; do
     banner "SOME EXTRAS COULD NOT BE INSTALLED" "$(paste -sd, $T/var/lib/koroarch/missing 2>/dev/null)" "" \
       "Arch itself is ready, and finished downloads are kept." "" "[C]  Try those again now" \

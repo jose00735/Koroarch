@@ -4,7 +4,8 @@ set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 # During an upgrade the settings come from upgrade.sh's saved file; there are no passwords in it.
 # shellcheck source=/dev/null
-if [ -s ./answers.env ]; then source ./answers.env; else source /etc/koroarch/answers.env; fi
+FRESH=0
+if [ -s ./answers.env ]; then source ./answers.env; FRESH=1; else source /etc/koroarch/answers.env; fi
 # Give up on a stalled git transfer after a minute instead of hanging.
 export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60
 export HOME=/root
@@ -62,6 +63,24 @@ mac_look() ( # a subshell, so the working directory is restored
   (cd WhiteSur-gtk-theme && asuser bash -c "cp -r '$PWD' /tmp/wsgtk && cd /tmp/wsgtk && ./install.sh -c dark -l && rm -rf /tmp/wsgtk") || true
   rm -rf "${d:?}"
 )
+# KoroUITalgias, an optional module with a repository of its own: skins for the whole desktop and a program to switch
+# them. It is fetched from there and its package is built on this PC, because its artwork may not be redistributed.
+KOROUI_REPO=jose00735/KoroUITalgias
+KOROUI_DIR=/var/lib/builder/korouitalgias
+KOROUI_SKIN=/usr/share/korouitalgias/skins/cupertino-surf
+koroui() (
+  pacman -S --needed --noconfirm python imagemagick librsvg base-devel git curl konsole vlc kscreenlocker || return 1
+  # A second try goes on with what was already downloaded
+  if [ -d "$KOROUI_DIR/.git" ]; then b git -C "$KOROUI_DIR" fetch -q --depth 1 origin main && b git -C "$KOROUI_DIR" reset -q --hard origin/main || return 1
+  else rm -rf "$KOROUI_DIR"; b git clone -q --depth 1 -b main "https://github.com/$KOROUI_REPO.git" "$KOROUI_DIR" || return 1; fi
+  rm -f "$KOROUI_DIR"/packaging/arch/*.pkg.tar.*
+  b env TMPDIR=/var/tmp "$KOROUI_DIR/make-arch-package.sh" || return 1
+  if has_pkg cupertino-surf && ! has_pkg korouitalgias; then pacman -Rdd --noconfirm cupertino-surf || return 1; fi # its old name
+  pacman -U --noconfirm "$KOROUI_DIR"/packaging/arch/korouitalgias-*.pkg.tar.* || return 1
+  # Only a new installation gets the login screen; an upgrade leaves the looks you chose
+  if [ "$FRESH" = 1 ]; then "$KOROUI_SKIN/tools/login.sh" install || return 1; fi
+)
+koroui_apps() { "$KOROUI_SKIN/tools/apps-root.sh" builder; }
 user_files() {
   cp -r skel/. "$HOMEDIR/"
   install -Dm755 bin-user/koroarch-look "$HOMEDIR/.local/bin/koroarch-look"
@@ -74,6 +93,12 @@ user_files() {
 default_browser() { asuser xdg-settings set default-web-browser brave-browser.desktop || true; }
 
 has_look()    { [ -d /usr/share/plasma/look-and-feel/com.github.vinceliuice.WhiteSur-dark ] && [ -d /usr/share/icons/WhiteSur-dark ] && [ -d /usr/share/icons/WhiteSur-cursors ]; }
+has_koroui() { # the newest version; without an answer from the network, any version will do
+  local new; has_pkg korouitalgias || return 1
+  new=$(curl -sf -m 20 "https://raw.githubusercontent.com/$KOROUI_REPO/main/packaging/arch/PKGBUILD" | sed -n 's/^pkgver=//p')
+  [ -z "$new" ] || [ "$(pacman -Q korouitalgias | sed 's/.* //; s/-[^-]*$//')" = "$new" ]
+}
+has_koroui_apps() { ! has_pkg korouitalgias || (cd / && b "$KOROUI_SKIN/tools/apps.sh" --check); }
 has_files()   { [ -x "$HOMEDIR/.local/bin/koroarch-look" ]; }
 has_pkg()     { pacman -Q "$1" >/dev/null 2>&1; }
 has_brave()   { has_pkg brave-bin; }
@@ -84,11 +109,14 @@ has_web()     { [ -s /usr/share/applications/claude-web.desktop ]; }
 
 try "macOS look"            has_look  mac_look
 try "Personal settings"     has_files user_files
+[ "${KOROUI:-0}" = 1 ]    && try "KoroUITalgias"      has_koroui  koroui
 try "Brave browser"         has_brave aur brave-bin && default_browser
 try "yay (AUR helper)"      has_yay   aur yay
 [ "$CLAUDE_CODE" = 1 ]    && try "Claude Code"        has_code    claude_code
 [ "$CLAUDE_DESKTOP" = 1 ] && try "Claude desktop app" has_desktop claude-desktop-update
 [ "$CLAUDE_WEB" = 1 ]     && try "Claude web app"     has_web     claude_web
+# Last, because compiling takes the longest
+[ "${KOROUI:-0}" = 1 ]    && try "KoroUITalgias apps" has_koroui_apps koroui_apps
 note="$HOMEDIR/Koroarch - not installed.txt"
 install -d /var/lib/koroarch
 if [ ${#FAILED[@]} -gt 0 ]; then
@@ -99,5 +127,5 @@ if [ ${#FAILED[@]} -gt 0 ]; then
   exit 10
 fi
 rm -f "$note" /var/lib/koroarch/missing
-rm -rf /var/lib/builder/aur /var/lib/builder/sources
+rm -rf /var/lib/builder/aur /var/lib/builder/sources /var/lib/builder/korouitalgias
 exit 0
